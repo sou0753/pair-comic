@@ -1,4 +1,4 @@
-PAIR v9 / Bundled fonts
+PAIR v10 / Bundled fonts
 All five fonts are distributed under SIL Open Font License 1.1.
 Copyright notices and complete licenses are in the adjacent OFL-*.txt files.
 

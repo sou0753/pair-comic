@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'pair-comic-v9-20261218';
+const CACHE = 'pair-comic-v10-20261218';
 const FILES = [
   "./",
   "./app.js",

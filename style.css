@@ -32,8 +32,14 @@
 .manga-glyph.reveal i:last-child,.manga-glyph.beat i:first-child,.manga-glyph.beat i:last-child { grid-column:span 2; }
 .manga-glyph.reveal i:last-child { min-height:15px; }
 .bubble-sample { display:inline-block; width:24px; height:17px; background:white; border:1.5px solid #302b2e; border-radius:50%; position:relative; flex:none; }
-.bubble-sample.dialogue::after,.bubble-sample.whisper::after { content:""; position:absolute; bottom:-3px; left:5px; width:5px; height:5px; transform:rotate(36deg); border-right:1px solid #302b2e; border-bottom:1px solid #302b2e; background:inherit; }
-.bubble-sample.whisper { border-style:dashed; }
+.bubble-sample.dialogue::after { content:""; position:absolute; bottom:-3px; left:5px; width:5px; height:5px; transform:rotate(36deg); border-right:1px solid #302b2e; border-bottom:1px solid #302b2e; background:inherit; }
+
 .bubble-sample.thought { border-radius:39% 49% 42% 48%; background:#fffdfa; }
 .bubble-sample.narration { border-radius:0; background:#f6f2e8; }
 .fit-notice { color:#804619; }
+
+.style-library summary{cursor:pointer;color:#5940b3;font-size:14px;font-weight:600;padding:14px 0 4px}
+.style-library .help{margin-top:8px}.style-library .section-title{margin-bottom:10px}
+.style-library .add-actions,.style-library #saveStyle{margin-top:8px}
+.style-library button,.style-library label{font-size:14px}.style-library #storageNote{color:#a43434}
+.style-library #styleList{max-width:100%}

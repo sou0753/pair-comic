@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-app-version="9">
+<html lang="ja" data-app-version="10">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="description" content="最大4枚の写真を、ひとつのシーンに。トリミングと漫画風の装飾ができる画像結合アプリ。">
-  <title>PAIR v9</title>
+  <title>PAIR v10</title>
   
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -16,7 +16,7 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <header class="site-header"><a class="brand" href="./" aria-label="PAIR ホーム"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>PAIR<span class="brand-dot">.</span></a><span class="version-tag">v9</span></header>
+  <header class="site-header"><a class="brand" href="./" aria-label="PAIR ホーム"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>PAIR<span class="brand-dot">.</span></a><span class="version-tag">v10</span></header>
   <main>
     <section class="intro"><p class="eyebrow">YOUR PHOTOS. ONE STORY.</p><h1>写真を、ひとつに。</h1></section>
     <div class="workspace">
@@ -72,18 +72,35 @@
           <div class="section-title"><h3>吹き出し・文字・スタンプ</h3><small id="overlayCount">0 / 12</small></div>
           <div class="add-actions decor-add"><button id="addText" class="secondary-button" type="button">T 文字を追加</button><button id="addBubble" class="secondary-button" type="button">吹き出しを追加</button><button id="addStamp" class="secondary-button" type="button">★ 記号スタンプ</button></div>
 
-          <section class="manga-toolbox" aria-label="吹き出しの書式">
-            <h3>吹き出しの書式</h3>
+          <section class="manga-toolbox" aria-label="文字と吹き出しの書式">
+            <h3>文字と吹き出しの書式</h3>
             <div class="manga-options bubble-options">
               <button type="button" class="secondary-button" data-bubble-preset="dialogue"><span aria-hidden="true" class="bubble-sample dialogue"></span>会話</button>
-              <button type="button" class="secondary-button" data-bubble-preset="whisper"><span aria-hidden="true" class="bubble-sample whisper"></span>小声</button>
+              <button type="button" class="secondary-button" id="plainText"><span aria-hidden="true">文</span>枠なし文字</button>
               <button type="button" class="secondary-button" data-bubble-preset="thought"><span aria-hidden="true" class="bubble-sample thought"></span>心の声</button>
               <button type="button" class="secondary-button" data-bubble-preset="narration"><span aria-hidden="true" class="bubble-sample narration"></span>ナレーション</button>
             </div>
             <p class="help" id="bubblePresetHint">書式を選ぶと、選んでいるコマに吹き出しを追加します。</p>
             <button type="button" class="secondary-button full" id="duplicateBubbleStyle" hidden>同じ書式で新しく追加</button>
           </section>
-          <div id="overlayEditor" hidden>
+          <section class="manga-toolbox style-library">
+  <div class="section-title"><h3>お気に入りの書式</h3><small id="styleCount"></small></div>
+  <button type="button" class="secondary-button full" id="lastStyle"></button>
+  <p class="help" id="storageNote" role="status" hidden>このブラウザでは書式を保存できません。今の画面でのみ使えます。</p>
+  <details><summary>プリセットを保存・管理</summary>
+    <p class="help">文字か吹き出しを選んで保存します。写真・文章・位置は保存しません。</p>
+    <label class="field-label" for="styleName">書式の名前</label>
+    <input id="styleName" type="text" maxlength="30" placeholder="例：白縁のセリフ">
+    <button type="button" class="secondary-button full" id="saveStyle">名前を付けて保存</button>
+    <p class="help" id="noStyles">保存した書式はここに表示されます。</p>
+  </details>
+  <div id="savedStyles" hidden>
+    <label class="field-label" for="styleList">保存した書式</label><select id="styleList"></select>
+    <div class="add-actions"><button type="button" class="secondary-button" id="applyStyle">選択中に適用</button><button type="button" class="secondary-button" id="addStyle">新しく追加</button></div>
+    <div class="add-actions"><button type="button" class="text-button" id="updateStyle">書式を上書き</button><button type="button" class="text-button danger" id="removeStyle">書式を削除</button></div>
+  </div>
+</section>
+<div id="overlayEditor" hidden>
             <label class="field-label" for="overlaySelect">編集する飾り</label><select id="overlaySelect"></select>
             <div id="textField"><label class="field-label" for="textContent">文字（80文字まで・改行できます）</label><textarea id="textContent" maxlength="80" rows="3" placeholder="例：わくわく！"></textarea></div>
             <div id="fontControls"><label class="field-label" for="objectFont">フォント</label><select id="objectFont"><option value="system">標準（端末の書体）</option><option value="antique">GL-ノバンチカ源 — 漫画のセリフ</option><option value="zen">Zen Kaku Gothic New — ゴシック</option><option value="maru">Zen Maru Gothic — 丸ゴシック</option><option value="yomogi">Yomogi — 自由な手書き風</option><option value="kiwi">Kiwi Maru — やわらかなセリフ向け</option></select><p id="fontStatus" class="help" role="status"></p></div>

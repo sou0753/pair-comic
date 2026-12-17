@@ -11,7 +11,7 @@
   });
   const BUBBLES = Object.freeze({
     dialogue: { shape:'oval', tail:'bottom', lineStyle:'solid', writing:'vertical', font:'antique', fill:'#ffffff', fillOpacity:1, borderColor:'#201f21', borderWidth:3, color:'#201f21', padding:.08, textHalo:false },
-    whisper: { shape:'oval', tail:'bottom', lineStyle:'dash', writing:'vertical', font:'antique', fill:'#ffffff', fillOpacity:1, borderColor:'#4d4a4a', borderWidth:2, color:'#292727', padding:.10, textHalo:false },
+
     thought: { shape:'cloud', tail:'none', lineStyle:'solid', writing:'vertical', font:'antique', fill:'#fffdfa', fillOpacity:1, borderColor:'#373538', borderWidth:2, color:'#252426', padding:.12, textHalo:false },
     narration: { shape:'box', tail:'none', lineStyle:'solid', writing:'horizontal', font:'antique', fill:'#f6f2e8', fillOpacity:1, borderColor:'#2a2826', borderWidth:2, color:'#252322', padding:.10, textHalo:false }
   });
@@ -39,8 +39,119 @@
     const used = new Set([state, ...undoStack, ...redoStack].flatMap(s => s.panels.map(p => p.asset)).filter(Boolean));
     for (const id of assets.keys()) if (!used.has(id)) assets.delete(id);
   }
+  const storageKey='pair-comic:styles:1';
+  const fields=['type','size','angle','color','writing','font','outlineColor','outline'];
+  const bubbleFields=['height','shape','tail','lineStyle','roughness','padding','textScale','fill','fillOpacity','borderColor','borderWidth','textHalo'];
+  function styleOf(o){
+    if(!o || !['text','bubble'].includes(o.type))return null;
+    const keys=o.type==='bubble'?fields.concat(bubbleFields):fields;
+    return Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+  }
+  function readStyle(raw){
+    const s=styleOf(raw);
+    if(!s || !(s.size>0 && s.size<=1) || (s.type==='bubble' && !(s.height>0 && s.height<=2.4)))return null;
+    if(!['system','antique','zen','maru','kiwi','yomogi'].includes(s.font))return null;
+    return s;
+  }
+  let favorites=[],lastStyle=null;
+  const storageWarning=()=>{$('storageNote').hidden=false;};
+  try{
+    const saved=JSON.parse(window.localStorage.getItem(storageKey)||'{}');
+    lastStyle=readStyle(saved.last);
+    if(Array.isArray(saved.items))for(const row of saved.items.slice(0,10)){
+      const style=readStyle(row?.style);
+      if(style && typeof row.name==='string')favorites.push({name:row.name.slice(0,30),style});
+    }
+  }catch{storageWarning();}
+  function persistStyles(){
+    try{
+      window.localStorage.setItem(storageKey,JSON.stringify({items:favorites,last:lastStyle}));
+      $('storageNote').hidden=true;
+      return true;
+    }catch{storageWarning();return false;}
+  }
+  const styleLabel=s=>s.type==='bubble'?'吹き出し':'枠なし文字';
+  function refreshList(index=$('styleList').value){
+    $('styleList').replaceChildren(...favorites.map((row,i)=>{
+      const opt=document.createElement('option');opt.value=String(i);
+      opt.textContent=row.name+'（'+styleLabel(row.style)+'）';return opt;
+    }));
+    $('styleList').value=favorites.length?String(clamp(Number(index)||0,0,favorites.length-1)):'';
+    $('styleCount').textContent=favorites.length+' / 10';
+    $('savedStyles').hidden=!favorites.length;
+    $('noStyles').hidden=!!favorites.length;
+  }
+  function syncStyles(o){
+    const editable=!!styleOf(o),full=state.objects.length>=12;
+    $('saveStyle').disabled=!editable||favorites.length>=10;
+    $('saveStyle').textContent=favorites.length>=10?'保存上限の10件です':'名前を付けて保存';
+    $('applyStyle').disabled=!editable;
+    $('addStyle').disabled=full;
+    $('updateStyle').disabled=!editable;
+    $('lastStyle').disabled=!lastStyle||(!editable&&full);
+    $('lastStyle').textContent=lastStyle?'前回の書式を'+(editable?'適用':'追加')+'（'+styleLabel(lastStyle)+'）':'前回の書式はまだありません';
+    $('plainText').disabled=o?.type!=='bubble'&&full;
+  }
+  function rememberStyle(before){
+    const o=object(),next=styleOf(o);
+    if(!next)return;
+    const previous=before.objects.find(v=>v.id===o.id);
+    if(!previous && lastStyle)return;
+    if(previous && !changed(styleOf(previous),next) && previous.text===o.text)return;
+    if(changed(lastStyle,next)){lastStyle=next;persistStyles();}
+  }
+  function useStyle(style,forceNew=false){
+    if(!style)return;
+    const o=object();
+    if(forceNew||!styleOf(o)){
+      addObject(style.type,style,null,true);
+      return;
+    }
+    action(()=>{
+      if(o.type==='bubble' && style.type==='text')unlinkBubble(o);
+      const linked=o.group;
+      const replacement={id:o.id,x:o.x,y:o.y,text:o.text,...style};
+      if(linked)Object.assign(replacement,{group:linked,moveTogether:o.moveTogether});
+      state.objects[state.objects.indexOf(o)]=replacement;
+      if(linked)for(const key of ['fill','fillOpacity','borderColor','borderWidth'])bubbleStyle(replacement,key,style[key]);
+    });
+    lastStyle=style;persistStyles();syncStyles(object());
+    ensureFont(style.font).then(update).catch(update);
+  }
+  $('plainText').addEventListener('click',()=>{
+    const o=object(),existing=styleOf(o);
+    useStyle({type:'text',font:existing?o.font:'antique',size:o?.type==='bubble'?clamp(o.textScale/.38,.05,.6):existing?o.size:.10,
+      writing:existing?o.writing:'horizontal',angle:existing?o.angle:0,color:existing?o.color:'#252322',
+      outlineColor:o?.outlineColor||'#ffffff',outline:o?.type==='text'?o.outline:0},o?.type==='text');
+  });
+  $('saveStyle').addEventListener('click',()=>{
+    finishEdit();
+    const name=$('styleName').value.trim().slice(0,30),style=styleOf(object());
+    if(!name){toast('書式の名前を入力してください');$('styleName').focus();return;}
+    if(!style||favorites.length>=10)return;
+    if(favorites.some(row=>row.name===name)){toast('同じ名前があります。別の名前を付けるか、上書きしてください');return;}
+    favorites.push({name,style});lastStyle=style;
+    refreshList(favorites.length-1);syncStyles(object());$('styleName').value='';
+    if(persistStyles())toast('書式を保存しました');
+  });
+  const chosen=()=>favorites[Number($('styleList').value)];
+  $('applyStyle').addEventListener('click',()=>useStyle(chosen()?.style));
+  $('addStyle').addEventListener('click',()=>useStyle(chosen()?.style,true));
+  $('lastStyle').addEventListener('click',()=>useStyle(lastStyle));
+  $('updateStyle').addEventListener('click',()=>{
+    const row=chosen(),style=styleOf(object());
+    if(!row||!style||!window.confirm('「'+row.name+'」を選択中の書式で上書きしますか？'))return;
+    row.style=style;refreshList();if(persistStyles())toast('書式を更新しました');
+  });
+  $('removeStyle').addEventListener('click',()=>{
+    const row=chosen();if(!row||!window.confirm('「'+row.name+'」を削除しますか？'))return;
+    favorites.splice(favorites.indexOf(row),1);refreshList();syncStyles(object());persistStyles();
+  });
+  refreshList();
+
   function remember(before) {
     if (!before || !changed(before, state)) return;
+    rememberStyle(before);
     undoStack.push(before);
     if (undoStack.length > 30) undoStack.shift();
     redoStack = [];
@@ -137,10 +248,11 @@
   function syncObject() {
     const o = object();
     $('overlayEditor').hidden = !o;
+    syncStyles(o);
     const bubble = o?.type === 'bubble';
     $('duplicateBubbleStyle').hidden = !bubble;
     $('duplicateBubbleStyle').disabled = state.objects.length >= 12;
-    $('bubblePresetHint').textContent = bubble ? '選択中の吹き出しに適用します。文章は変わりません。' : '書式を選ぶと、選んでいるコマに吹き出しを追加します。';
+    $('bubblePresetHint').textContent = bubble ? '「枠なし文字」で文章と位置を保って枠を外せます。連結中は連結も解除します。' : '「枠なし文字」で背景や枠のない文字を追加します。文字を選択中は同じ書式を使います。';
     document.querySelectorAll('[data-bubble-preset]').forEach(btn => { btn.disabled = !bubble && state.objects.length >= 12; });
     if (!o) return;
     const select = $('overlaySelect');
@@ -729,7 +841,7 @@
   })));
   function travelHistory(from, to) {
     finishEdit(); if (!from.length || loading) return;
-    to.push(copy(state)); state = from.pop(); selectedObject = null; pruneAssets(); update();
+    const previous=state;to.push(copy(state)); state = from.pop(); if(!object())selectedObject=null; rememberStyle(previous); pruneAssets(); update();
   }
   $('undo').addEventListener('click', () => travelHistory(undoStack, redoStack));
   $('redo').addEventListener('click', () => travelHistory(redoStack, undoStack));
@@ -737,14 +849,18 @@
     if (event.target.matches('input,select,textarea') || $('saveDialog').open) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) travelHistory(redoStack, undoStack); else travelHistory(undoStack, redoStack); }
   });
-  function addObject(type, style=null, anchor=null) {
+  function addObject(type, style=null, anchor=null, fromLibrary=false) {
     if (state.objects.length >= 12) { toast('飾りは合計12個まで追加できます'); return; }
     action(() => {
       const o = { id: 'o' + nextId++, type, x: .5, y: .5, size: .16, angle: 0, color: '#252635', writing: 'horizontal', text: type === 'text' ? 'ここに文字' : '' };
       Object.assign(o,{font:'system',outlineColor:'#ffffff',outline:.09});
       if(type==='bubble')Object.assign(o,{size:.2,text:'ここにセリフ',font:'zen',shape:'organic',tail:'none',height:.48,textScale:.04,fill:'#e2e2e2',fillOpacity:.6,borderColor:'#111111',borderWidth:2,roughness:.04,writing:'vertical',padding:.03,textHalo:true,color:'#111111',moveTogether:true});
       if(type==='stamp')Object.assign(o,{size:.2,symbol:'star',color:'#f5bf34',outline:.06});
-      if(type==='bubble' && style) {
+      if(fromLibrary){
+        Object.assign(o,style);
+        const [w,h]=dimension(),r=rects()[activePhoto]||rects()[0];
+        o.x=(r.x+r.w/2)/w;o.y=(r.y+r.h/2)/h;
+      } else if(type==='bubble' && style) {
         Object.assign(o,style);
         if(anchor){
           const shift=(v,delta)=> v+delta<=.82 ? v+delta : Math.max(.18,v-delta);
@@ -765,6 +881,7 @@
         }
       }
       state.objects.push(o); selectedObject = o.id;
+      if(style){lastStyle=styleOf(o);persistStyles();}
     });
     if (['text','bubble'].includes(type)) { $('textContent').focus(); $('textContent').select(); }
     const o=object(); if(o&&FONT_DEFS[o.font])ensureFont(o.font).then(update).catch(()=>update());
