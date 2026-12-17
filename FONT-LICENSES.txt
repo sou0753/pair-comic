@@ -1,6 +1,5 @@
-PAIR v4 / Bundled fonts
-Downloaded 2026-11-07 from Google Fonts official repository.
-All four fonts are distributed unmodified under SIL Open Font License 1.1.
+PAIR v9 / Bundled fonts
+All five fonts are distributed under SIL Open Font License 1.1.
 Copyright notices and complete licenses are in the adjacent OFL-*.txt files.
 
 Yomogi
@@ -18,3 +17,8 @@ License: OFL-kiwimaru.txt
 Zen Kaku Gothic New
 https://github.com/google/fonts/tree/main/ofl/zenkakugothicnew
 License: OFL-zenkakugothicnew.txt
+
+GL-NovantiquaMinamoto
+Copyright 2023 Gutenberg Labo
+https://github.com/Gutenberg-Labo/GL-NovantiquaMinamoto
+License: OFL-novantiqua-minamoto.txt

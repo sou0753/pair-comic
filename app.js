@@ -4,6 +4,17 @@
   const canvas = $('preview');
   const ctx = canvas.getContext('2d');
   const sizes = { landscape: [1800, 1200], square: [1600, 1600], portrait: [1200, 1800], wide: [1920, 1080] };
+  const MANGA = Object.freeze({
+    'manga-reveal': { count: 3, gap: 16, border: 30, rows: [2, 1], weights: [.37, .63] },
+    'manga-beat': { count: 4, gap: 15, border: 28, rows: [1, 2, 1], weights: [.27, .38, .35] },
+    'manga-grid': { count: 4, gap: 15, border: 28, rows: [2, 2], weights: [.5, .5] }
+  });
+  const BUBBLES = Object.freeze({
+    dialogue: { shape:'oval', tail:'bottom', lineStyle:'solid', writing:'vertical', font:'antique', fill:'#ffffff', fillOpacity:1, borderColor:'#201f21', borderWidth:3, color:'#201f21', padding:.08, textHalo:false },
+    whisper: { shape:'oval', tail:'bottom', lineStyle:'dash', writing:'vertical', font:'antique', fill:'#ffffff', fillOpacity:1, borderColor:'#4d4a4a', borderWidth:2, color:'#292727', padding:.10, textHalo:false },
+    thought: { shape:'cloud', tail:'none', lineStyle:'solid', writing:'vertical', font:'antique', fill:'#fffdfa', fillOpacity:1, borderColor:'#373538', borderWidth:2, color:'#252426', padding:.12, textHalo:false },
+    narration: { shape:'box', tail:'none', lineStyle:'solid', writing:'horizontal', font:'antique', fill:'#f6f2e8', fillOpacity:1, borderColor:'#2a2826', borderWidth:2, color:'#252322', padding:.10, textHalo:false }
+  });
   const freshPanel = () => ({ asset: null, zoom: 1, x: .5, y: .5 });
   let state = { photoCount: 2, rowSplit: .5, mainWidth: .5, readingDirection: 'ltr', showNumbers: true, showFlow: true, backgroundStyle: 'solid', backgroundSecond: '#b5a1ee', gradientDirection: 'diagonal', patternSize: 36, layout: 'horizontal', aspect: 'landscape', split: .5, gap: 8, border: 12, background: '#ffffff', panels: Array.from({ length: 4 }, freshPanel), objects: [] };
   let activePhoto = 0, activeTab = 'layout', selectedObject = null;
@@ -79,6 +90,12 @@
     document.querySelectorAll('[data-layout]').forEach(btn => { const active = btn.dataset.layout === state.layout; btn.classList.toggle('selected', active); btn.setAttribute('aria-pressed', active); });
     document.querySelectorAll('[data-photo]').forEach(btn => { btn.hidden = Number(btn.dataset.photo) >= state.photoCount; btn.setAttribute('aria-pressed', Number(btn.dataset.photo) === activePhoto); });
     document.querySelectorAll('[data-count]').forEach(btn => btn.setAttribute('aria-pressed', Number(btn.dataset.count) === state.photoCount));
+    $('mangaPresets').hidden = state.photoCount < 3;
+    document.querySelectorAll('[data-manga]').forEach(btn => {
+      btn.hidden = MANGA[btn.dataset.manga].count !== state.photoCount;
+      const active = btn.dataset.manga === state.layout;
+      btn.classList.toggle('selected',active); btn.setAttribute('aria-pressed',String(active));
+    });
     $('basicLayouts').hidden = state.photoCount === 1; $('swap').hidden = state.photoCount === 1; $('gap').disabled = state.photoCount === 1;
     $('gridLayout').hidden = state.photoCount !== 4;
     $('threeLayouts').hidden = state.photoCount !== 3;
@@ -98,7 +115,7 @@
     $('readingHint').textContent = state.layout === 'top-one' ? (right ? '①上 → ②右下 → ③左下' : '①上 → ②左下 → ③右下') : (right ? '①右上 → ②左上 → ③下' : '①左上 → ②右上 → ③下');
     if(side) $('readingHint').textContent = state.layout==='right-main' ? '①右の大枠 → ②左上 → ③左下' : '①左の大枠 → ②右上 → ③右下';
     $('splitControls').hidden = state.photoCount !== 2;
-    $('equalHint').hidden = state.photoCount <= 2 || story;
+    $('equalHint').hidden = state.photoCount <= 2 || story || !!MANGA[state.layout];
     $('swap').textContent = state.photoCount === 2 ? '画像を入れ替え ⇄' : '順番をずらす ↻';
     $('backgroundOptions').hidden = state.backgroundStyle === 'solid';
     $('gradientOptions').hidden = state.backgroundStyle !== 'gradient';
@@ -120,6 +137,11 @@
   function syncObject() {
     const o = object();
     $('overlayEditor').hidden = !o;
+    const bubble = o?.type === 'bubble';
+    $('duplicateBubbleStyle').hidden = !bubble;
+    $('duplicateBubbleStyle').disabled = state.objects.length >= 12;
+    $('bubblePresetHint').textContent = bubble ? '選択中の吹き出しに適用します。文章は変わりません。' : '書式を選ぶと、選んでいるコマに吹き出しを追加します。';
+    document.querySelectorAll('[data-bubble-preset]').forEach(btn => { btn.disabled = !bubble && state.objects.length >= 12; });
     if (!o) return;
     const select = $('overlaySelect');
     // Use textContent for user-entered text; never interpret it as markup.
@@ -157,7 +179,9 @@
     const short=Math.min(...dimension());
     $('bubbleWidthValue').textContent=Math.round(short*o.size*2)+' px'; $('bubbleHeightValue').textContent=Math.round(short*(o.height||.48))+' px'; $('bubbleTextSize').value=Math.round((o.textScale||.04)*1000);
     $('outlineColor').value=o.outlineColor||'#ffffff'; $('outlineWidth').value=Math.round((o.outline??.09)*100);
-    if (document.activeElement !== $('textContent')) $('textContent').value = o.text || '';
+    const textInput=$('textContent');
+    if (document.activeElement!==textInput || textInput.dataset.objectId!==o.id) textInput.value=o.text||'';
+    textInput.dataset.objectId=o.id;
     $('objectSize').value = Math.round(o.size * 100);
     $('objectAngle').value = Math.round(o.angle);
     $('objectX').value = Math.round(o.x * 100); $('objectY').value = Math.round(o.y * 100);
@@ -167,6 +191,18 @@
   }
   function rects() {
     const [w, h] = dimension(), unit = Math.min(w, h) / 1200;
+    const manga = MANGA[state.layout];
+    if (manga && manga.count === state.photoCount) {
+      const pad=state.border*unit, gapX=state.gap*unit, gapY=gapX*1.4;
+      const width=w-2*pad, usableH=h-2*pad-gapY*(manga.rows.length-1);
+      let y=pad;
+      return manga.rows.flatMap((count,row)=>{
+        const height=usableH*manga.weights[row], colW=(width-gapX*(count-1))/count;
+        const panels=Array.from({length:count},(_,i)=>({x:pad+(count-i-1)*(colW+gapX),y,w:colW,h:height}));
+        y+=height+gapY;
+        return panels;
+      });
+    }
     const b = state.border * unit, g = state.gap * unit, iw = w - b * 2, ih = h - b * 2;
     if(state.photoCount===1) return [{x:b,y:b,w:iw,h:ih}];
     if(state.photoCount===3 && ['right-main','left-main'].includes(state.layout)) {
@@ -216,6 +252,7 @@
     c.font = `500 ${unit * .043}px -apple-system, sans-serif`; c.fillText('ここに、あなたの画像を。', r.x + r.w / 2, r.y + r.h * .56);
   }
   const FONT_DEFS = {
+    antique: { family:'PairAntique', file:'GL-NovantiquaMinamoto.ttf' },
     zen: { family: 'PairZen', file: 'ZenKakuGothicNew-Regular.ttf' },
     maru: { family: 'PairMaru', file: 'ZenMaruGothic-Regular.ttf' },
     yomogi: { family: 'PairYomogi', file: 'Yomogi-Regular.ttf' },
@@ -227,7 +264,13 @@
     if (!def) return Promise.resolve();
     if (fontLoads.has(key)) return fontLoads.get(key);
     fontStates.set(key, 'loading');
-    const load = new FontFace(def.family, `url("./${def.file}")`).load().then(face => {
+    const encoded=window.PAIR_EMBEDDED_FONTS?.[def.file];
+    const input=encoded ? (async()=>{
+      const bytes=typeof Uint8Array.fromBase64==='function' ? Uint8Array.fromBase64(encoded) : (()=>{const binary=atob(encoded), decoded=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)decoded[i]=binary.charCodeAt(i);return decoded;})();
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream).arrayBuffer();
+    })() : Promise.resolve('url("./'+def.file+'")');
+    const load = input.then(source => new FontFace(def.family,source).load()).then(face => {
       document.fonts.add(face); fontStates.set(key, 'ready'); requestDraw();
     }).catch(error => { fontStates.set(key, 'failed'); fontLoads.delete(key); throw error; });
     fontLoads.set(key, load); return load;
@@ -236,16 +279,40 @@
     const def = FONT_DEFS[o.font];
     return `${def ? 400 : 800} ${px}px ${def ? '"' + def.family + '", ' : ''}-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
   }
-  function wrapBubble(c, text, maxWidth) {
+  const NO_LINE_START = new Set(Array.from('、。，．・：；！？!?）〕］｝〉》」』】〙〗〟’”ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶー〜～々'));
+  const NO_LINE_END = new Set(Array.from('（〔［｛〈《「『【〘〖〝‘“'));
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja',{granularity:'grapheme'}) : null;
+  const glyphs = str => segmenter ? Array.from(segmenter.segment(str), part=>part.segment) : Array.from(str);
+  const isLineStart = part => NO_LINE_START.has(part?.[0]);
+  const isLineEnd = part => NO_LINE_END.has(part?.[0]);
+  function wrapJapanese(parts, fits) {
+    if(!parts.length)return [[]];
     const lines=[];
-    for(const paragraph of text.split('\n')) {
-      let line='';
-      for(const char of Array.from(paragraph)) {
-        if(line && c.measureText(line+char).width>maxWidth) {lines.push(line);line=char;} else line+=char;
-      }
-      lines.push(line);
+    for(let start=0;start<parts.length;){
+      let end=start+1;
+      while(end<parts.length&&fits(parts.slice(start,end+1)))end++;
+      let cut=end;
+      while(cut>start+1 && (isLineStart(parts[cut])||isLineEnd(parts[cut-1])))cut--;
+      // A small column plus adjacent prohibited characters can have no legal cut.
+      // Keep at least one grapheme to guarantee progress; caller can try a smaller size.
+      lines.push(parts.slice(start,cut));start=cut;
     }
     return lines;
+  }
+  function wrapBubble(c, text, maxWidth) {
+    return text.split('\n').flatMap(p=>wrapJapanese(glyphs(p), parts=>c.measureText(parts.join('')).width<=maxWidth).map(parts=>parts.join('')));
+  }
+  function verticalGlyphs(text) {
+    const units=glyphs(text), result=[];
+    for(let i=0;i<units.length;){
+      if(!/^[0-9]$/.test(units[i])){result.push(units[i++]);continue;}
+      let j=i+1;
+      while(j<units.length&&/^[0-9]$/.test(units[j]))j++;
+      if(j-i===2)result.push(units.slice(i,j).join(''));
+      else result.push(...units.slice(i,j));
+      i=j;
+    }
+    return result;
   }
   function objectMetrics(c, o) {
     const [w,h]=dimension(), short=Math.min(w,h);
@@ -259,7 +326,7 @@
     const fontSize=short*o.size*.38;
     c.font=fontSpec(o,fontSize);
     if(o.writing==='vertical') {
-      const columns=(o.text||' ').normalize('NFC').split('\n').map(line=>Array.from(line)),rows=Math.max(1,...columns.map(col=>col.length));
+      const columns=(o.text||' ').normalize('NFC').split('\n').map(verticalGlyphs),rows=Math.max(1,...columns.map(col=>col.length));
       return {w:Math.max(fontSize,columns.length*fontSize*1.35),h:rows*fontSize*1.12,fontSize,columns,vertical:true};
     }
     const lines=(o.text||' ').normalize('NFC').split('\n');
@@ -269,11 +336,18 @@
     const n=64,rx=m.bw/2,ry=m.bh/2;
     const tipIndex={right:0,bottom:16,left:32,top:48}[o.tail];
     c.beginPath();
+    if(o.shape==='box' && (o.tail==='none'||!o.tail)){ c.rect(-rx,-ry,m.bw,m.bh); return; }
     // Start away from the tail so the closed outline also works for right tails.
     for(let j=4;j<=68;j++) {
       const i=j%n,angle=i*Math.PI*2/n;
       let x,y;
-      if(o.shape==='organic') {
+      if(o.shape==='cloud') {
+        const radius=1+.050*Math.cos(angle*8);
+        x=rx*Math.cos(angle)*radius; y=ry*Math.sin(angle)*radius;
+      } else if(o.shape==='box') {
+        const co=Math.cos(angle), si=Math.sin(angle), f=1/Math.max(Math.abs(co),Math.abs(si));
+        x=rx*co*f; y=ry*si*f;
+      } else if(o.shape==='organic') {
         const seed=Array.from(o.id||'bubble').reduce((sum,char)=>sum+char.charCodeAt(0),0)*.37;
         const power=.63,rough=o.roughness??.04;
         const jitter=1+rough*(Math.sin(angle*3+seed)*.65+Math.cos(angle*5-seed)*.35);
@@ -306,7 +380,7 @@
       stampPath(c,o,m);c.lineWidth=Math.max(2,m.w*(o.outline??.06));if(o.outline!==0)c.stroke();c.fill();
     } else if(o.type==='bubble') {
       bubblePath(c,o,m);c.fillStyle=o.fill||'#e2e2e2';c.strokeStyle=o.borderColor||'#111111';c.lineWidth=(o.borderWidth??2)*Math.min(w,h)/1200;
-      c.save();c.globalAlpha=o.fillOpacity??.6;c.fill();c.restore();c.stroke();
+      c.save();c.globalAlpha=o.fillOpacity??.6;c.fill();c.restore();if(o.lineStyle==='dash')c.setLineDash([3*c.lineWidth,3*c.lineWidth]);c.stroke();c.setLineDash([]);
       drawBubbleText(c,o,m);
     } else {
       c.font=fontSpec(o,m.fontSize);c.textAlign='center';c.textBaseline='middle';c.lineWidth=Math.max(1,m.fontSize*(o.outline??.09));
@@ -319,6 +393,7 @@
   function bubbleTextLayout(c,o,bw,bh) {
     const short=Math.min(...dimension()), padding=clamp(o.padding??.03,0,.25);
     let fontSize=short*(o.textScale||.04),lines=[],columns=[];
+    let fitFound=false;
     const vertical=o.writing==='vertical', maxW=bw*(1-2*padding),maxH=bh*(1-2*padding);
     const paragraphs=(o.text||'').normalize('NFC').split('\n'),preserveBreaks=paragraphs.length>1;
     // Test against the actual curved outline at identity coordinates. This keeps
@@ -338,13 +413,15 @@
       if(vertical) {
         columns=[];const perColumn=Math.max(1,Math.floor(maxH/(fontSize*1.12)));
         for(const paragraph of paragraphs) {
-          const chars=Array.from(paragraph);
+          const chars=verticalGlyphs(paragraph);
           if(!chars.length)columns.push([]);
           else if(preserveBreaks)columns.push(chars);
-          else for(let i=0;i<chars.length;i+=perColumn)columns.push(chars.slice(i,i+perColumn));
+          else columns.push(...wrapJapanese(chars,parts=>parts.length<=perColumn));
         }
         const rows=Math.max(0,...columns.map(col=>col.length));
         fits=columns.length*fontSize*1.35<=maxW && rows*fontSize*1.12<=maxH;
+        if(fits&&!preserveBreaks&&perColumn>1) fits=columns.slice(0,-1).every((col,i)=>!isLineEnd(col.at(-1))&&!isLineStart(columns[i+1][0]));
+
         if(fits)fits=columns.every((col,i)=>col.every((char,j)=>{
           let x=((columns.length-1)/2-i)*fontSize*1.35,y=(j-(rows-1)/2)*fontSize*1.12;
           if('、。，．'.includes(char)){x+=fontSize*.27;y-=fontSize*.27;}
@@ -354,13 +431,15 @@
       } else {
         lines=preserveBreaks?paragraphs:wrapBubble(c,paragraphs[0],maxW);
         fits=lines.length*fontSize*1.35<=maxH && lines.every(line=>c.measureText(line).width<=maxW);
+        if(fits&&!preserveBreaks) fits=lines.slice(0,-1).every((line,i)=>!isLineEnd(glyphs(line).at(-1))&&!isLineStart(lines[i+1]));
+
         if(fits)fits=lines.every((line,i)=>insideBox(0,(i-(lines.length-1)/2)*fontSize*1.35,c.measureText(line).width+fontSize*.15,fontSize*1.15));
       }
-      if(fits)break;
-      fontSize*=.96;
+      if(fits){fitFound=true;break;}
+      if(attempt<159)fontSize*=.96;
     }
     c.restore();
-    return {fontSize,lines,columns,vertical};
+    return {fontSize,lines,columns,vertical,fitFound};
   }
   function drawLettering(m,glyph) {
     if(m.vertical) {
@@ -494,6 +573,17 @@
       if (g) c.drawImage(g.img, g.x, g.y, g.w, g.h); else if (editor) placeholder(c, r, i);
 
       c.restore();
+      if(MANGA[state.layout]){
+        c.save();c.strokeStyle='#211f20';c.lineWidth=Math.max(2,Math.min(w,h)*.0024);
+        const t=c.lineWidth/2;c.strokeRect(r.x+t,r.y+t,r.w-2*t,r.h-2*t);
+        if(editor){
+          const radius=Math.min(20*Math.min(w,h)/1200,r.h*.18);
+          const x=r.x+r.w-radius*1.7,y=r.y+radius*1.7;
+          c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.stroke();
+          c.fillStyle='#201f21';c.font='700 '+(radius*1.18)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(i+1),x,y+.5);
+        }
+        c.restore();
+      }
       if (editor && activeTab === 'crop' && activePhoto === i && g) {
         c.save(); c.strokeStyle = '#7254df'; c.lineWidth = Math.min(w, h) * .004; c.strokeRect(r.x + c.lineWidth / 2, r.y + c.lineWidth / 2, r.w - c.lineWidth, r.h - c.lineWidth); c.restore();
       }
@@ -535,6 +625,14 @@
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     render(ctx, pw, ph, true);
     updateFloatingPreview();
+    const selected = object(), notice = $('bubbleFitNotice');
+    if(selected?.type==='bubble' && activeTab==='decor' && selected.text){
+      const m=objectMetrics(ctx,selected);
+      const tiny=!m.fitFound || m.fontSize<Math.min(...dimension())*.018;
+      const message=tiny?'文字が小さくなっています。吹き出しを広げるか、文章・改行を見直してください。':'';
+      if(notice.textContent!==message)notice.textContent=message;
+      notice.hidden=!tiny;
+    }else notice.hidden=true;
   }
   let floatingCollapsed=false, floatingRaf=0;
   function updateFloatingPreview() {
@@ -580,6 +678,11 @@
     });
   });
   document.querySelectorAll('[data-layout]').forEach(btn => btn.addEventListener('click', () => action(() => { state.layout = btn.dataset.layout; })));
+  document.querySelectorAll('[data-manga]').forEach(btn=>btn.addEventListener('click',()=>{
+    const id=btn.dataset.manga,preset=MANGA[id];
+    if(state.photoCount!==preset.count)return;
+    action(()=>Object.assign(state,{layout:id,readingDirection:'rtl',gap:preset.gap,border:preset.border,background:'#fffdfa',backgroundStyle:'solid'}));
+  }));
   document.querySelectorAll('[data-photo]').forEach(btn => btn.addEventListener('click', () => selectPhoto(Number(btn.dataset.photo))));
   document.querySelectorAll('[data-background]').forEach(btn => btn.addEventListener('click', () => action(() => { state.background = btn.dataset.background; })));
   $('swap').addEventListener('click', () => action(() => { const visible = state.panels.splice(0, state.photoCount); visible.unshift(visible.pop()); state.panels.unshift(...visible); activePhoto = (activePhoto + 1) % state.photoCount; }));
@@ -587,6 +690,7 @@
   document.querySelectorAll('[data-count]').forEach(btn => btn.addEventListener('click', () => action(() => {
     const previous = state.photoCount;
     state.photoCount = Number(btn.dataset.count);
+    if(MANGA[state.layout] && MANGA[state.layout].count!==state.photoCount) state.layout='horizontal';
     if(state.photoCount===3 && previous!==3) state.layout='right-main';
     if(state.photoCount!==3 && ['top-one','top-two','right-main','left-main'].includes(state.layout)) state.layout='horizontal';
     if(state.photoCount !== 4 && state.layout === 'grid') state.layout = 'horizontal';
@@ -633,13 +737,33 @@
     if (event.target.matches('input,select,textarea') || $('saveDialog').open) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) travelHistory(redoStack, undoStack); else travelHistory(undoStack, redoStack); }
   });
-  function addObject(type) {
+  function addObject(type, style=null, anchor=null) {
     if (state.objects.length >= 12) { toast('飾りは合計12個まで追加できます'); return; }
     action(() => {
       const o = { id: 'o' + nextId++, type, x: .5, y: .5, size: .16, angle: 0, color: '#252635', writing: 'horizontal', text: type === 'text' ? 'ここに文字' : '' };
       Object.assign(o,{font:'system',outlineColor:'#ffffff',outline:.09});
       if(type==='bubble')Object.assign(o,{size:.2,text:'ここにセリフ',font:'zen',shape:'organic',tail:'none',height:.48,textScale:.04,fill:'#e2e2e2',fillOpacity:.6,borderColor:'#111111',borderWidth:2,roughness:.04,writing:'vertical',padding:.03,textHalo:true,color:'#111111',moveTogether:true});
       if(type==='stamp')Object.assign(o,{size:.2,symbol:'star',color:'#f5bf34',outline:.06});
+      if(type==='bubble' && style) {
+        Object.assign(o,style);
+        if(anchor){
+          const shift=(v,delta)=> v+delta<=.82 ? v+delta : Math.max(.18,v-delta);
+          const [w,h]=dimension(), short=Math.min(w,h);
+          const halfW=Math.min(.49,short*o.size/w+.012), halfH=Math.min(.49,short*o.height/h/2+.015);
+          o.x=clamp(shift(anchor.x,.09),halfW,1-halfW);o.y=clamp(shift(anchor.y,.12),halfH,1-halfH);
+        }else{
+          // A newly styled balloon starts in the active panel, not over the gutter.
+          const [w,h]=dimension(), short=Math.min(w,h), panel=rects()[activePhoto]||rects()[0];
+          const caption=o.shape==='box';
+          const bw=Math.min(panel.w*(caption?.68:.44),short*(caption?.36:.25));
+          const bh=Math.min(panel.h*(caption?.31:.44),short*(caption?.14:.21));
+          o.size=clamp(bw/(2*short),.05,.6);o.height=clamp(bh/short,.10,2.4);
+          o.textScale=caption?.028:.034;
+          o.x=(panel.x+panel.w*(caption?.5:.70))/w;
+          o.y=(panel.y+panel.h*(caption?.20:.32))/h;
+          if(caption)o.text='ここにナレーション';
+        }
+      }
       state.objects.push(o); selectedObject = o.id;
     });
     if (['text','bubble'].includes(type)) { $('textContent').focus(); $('textContent').select(); }
@@ -647,6 +771,23 @@
   }
   $('addText').addEventListener('click', () => addObject('text'));
   $('addBubble').addEventListener('click',()=>addObject('bubble'));
+  document.querySelectorAll('[data-bubble-preset]').forEach(btn=>btn.addEventListener('click',()=>{
+    const preset=BUBBLES[btn.dataset.bubblePreset], o=object();
+    if(o?.type!=='bubble'){ addObject('bubble',preset);return; }
+    action(()=>{
+      const shared=['fill','fillOpacity','borderColor','borderWidth'];
+      for(const [k,v] of Object.entries(preset)){ if(shared.includes(k))bubbleStyle(o,k,v);else o[k]=v; }
+    });
+    ensureFont(o.font).then(update).catch(update);
+  }));
+  $('duplicateBubbleStyle').addEventListener('click',()=>{
+    const o=object();
+    if(o?.type!=='bubble')return;
+    const keys=['size','height','font','shape','tail','lineStyle','roughness','writing','padding','textScale','fill','fillOpacity','borderColor','borderWidth','textHalo','color','angle'];
+    const style=Object.fromEntries(keys.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+    addObject('bubble',style,o);
+    toast('同じ書式の吹き出しを追加しました');
+  });
   $('addStamp').addEventListener('click',()=>addObject('stamp'));
   bindControl('mainWidth',v=>{state.mainWidth=Number(v)/100;});
   $('flipSide').addEventListener('click',()=>action(()=>{state.layout=state.layout==='right-main'?'left-main':'right-main';}));
@@ -825,7 +966,7 @@
   $('saveDialog').addEventListener('click', event => { if (event.target === $('saveDialog')) { const r = $('saveDialog').getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) $('saveDialog').close(); } });
   window.addEventListener('beforeunload', event => { if (state.panels.some(p => p.asset)) { event.preventDefault(); event.returnValue = ''; } });
   async function setupOffline() {
-    if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+    if (window.PAIR_EMBEDDED_FONTS || !('serviceWorker' in navigator) || !window.isSecureContext) return;
     try {
       await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
@@ -833,5 +974,6 @@
   }
   window.addEventListener('resize', requestDraw);
   update(); setupOffline();
-  Promise.allSettled(Object.keys(FONT_DEFS).map(ensureFont)).then(update);
+  // Decode only the dialogue font up front. Other bundled faces load when picked.
+  ensureFont('antique').then(update).catch(update);
 })();

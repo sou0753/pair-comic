@@ -17,3 +17,23 @@
 .mini-heading,.mini-footer{display:flex;align-items:center;justify-content:space-between;gap:6px}.mini-heading{font-size:14px;font-weight:700}.mini-heading button,.mini-footer button{background:transparent;color:#6546d0;font-size:14px;padding:6px 2px;min-height:44px}.mini-footer span{font-size:12px;color:#656070;font-variant-numeric:tabular-nums}
 #miniPreview{width:100%;height:auto;object-fit:contain;max-height:26vh;box-shadow:none;touch-action:pan-y;pointer-events:none}
 @media(max-width:760px){.floating-preview{width:min(210px,calc(100vw - 24px))}}
+
+/* Trial tools keep the default control rhythm but avoid busy artwork. */
+.manga-toolbox { margin: 14px 0; border: 1px solid #ded9cf; border-radius: 13px; padding: 12px; background: #faf8f4; }
+.manga-toolbox h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0 0 9px; font-size: 1rem; }
+.manga-toolbox h3 small { color: #58534e; font-size: .72rem; font-weight: 500; }
+.manga-options { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.manga-options .layout-choice,.manga-options .secondary-button { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap: 8px; min-height: 44px; min-width: 0; margin: 0; padding:8px 6px; font-size:.82rem; }
+.manga-options button[hidden] { display: none; }
+.manga-toolbox .help { margin: 8px 0 0; }
+.manga-toolbox .full { margin-top: 8px; }
+.manga-glyph { display:grid; grid-template-columns: repeat(2, 15px); gap:2px; direction:rtl; }
+.manga-glyph i { display:grid; place-items:center; font-size:8px; line-height:10px; font-style:normal; color:#352e32; background:#efe9df; border:1px solid #7e7678; border-radius:1px; }
+.manga-glyph.reveal i:last-child,.manga-glyph.beat i:first-child,.manga-glyph.beat i:last-child { grid-column:span 2; }
+.manga-glyph.reveal i:last-child { min-height:15px; }
+.bubble-sample { display:inline-block; width:24px; height:17px; background:white; border:1.5px solid #302b2e; border-radius:50%; position:relative; flex:none; }
+.bubble-sample.dialogue::after,.bubble-sample.whisper::after { content:""; position:absolute; bottom:-3px; left:5px; width:5px; height:5px; transform:rotate(36deg); border-right:1px solid #302b2e; border-bottom:1px solid #302b2e; background:inherit; }
+.bubble-sample.whisper { border-style:dashed; }
+.bubble-sample.thought { border-radius:39% 49% 42% 48%; background:#fffdfa; }
+.bubble-sample.narration { border-radius:0; background:#f6f2e8; }
+.fit-notice { color:#804619; }
