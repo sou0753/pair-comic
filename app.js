@@ -50,7 +50,7 @@
   function readStyle(raw){
     const s=styleOf(raw);
     if(!s || !(s.size>0 && s.size<=1) || (s.type==='bubble' && !(s.height>0 && s.height<=2.4)))return null;
-    if(!['system','antique','zen','maru','kiwi','yomogi'].includes(s.font))return null;
+    if(!['system','antique','zen','maru','kiwi','yomogi','daruma','boku'].includes(s.font))return null;
     return s;
   }
   let favorites=[],lastStyle=null;
@@ -364,6 +364,8 @@
     c.font = `500 ${unit * .043}px -apple-system, sans-serif`; c.fillText('ここに、あなたの画像を。', r.x + r.w / 2, r.y + r.h * .56);
   }
   const FONT_DEFS = {
+    daruma: {family:'PairDaruma',file:'DarumadropOne-Regular.ttf'},
+    boku: {family:'PairBoku',file:'YujiBoku-Regular.ttf'},
     antique: { family:'PairAntique', file:'GL-NovantiquaMinamoto.ttf' },
     zen: { family: 'PairZen', file: 'ZenKakuGothicNew-Regular.ttf' },
     maru: { family: 'PairMaru', file: 'ZenMaruGothic-Regular.ttf' },
@@ -389,6 +391,7 @@
   }
   function fontSpec(o, px) {
     const def = FONT_DEFS[o.font];
+    if(o.font==='daruma'||o.font==='boku')return '400 '+px+'px "'+def.family+'", "PairAntique", sans-serif';
     return `${def ? 400 : 800} ${px}px ${def ? '"' + def.family + '", ' : ''}-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
   }
   const NO_LINE_START = new Set(Array.from('、。，．・：；！？!?）〕］｝〉》」』】〙〗〟’”ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶー〜～々'));
@@ -496,7 +499,7 @@
       drawBubbleText(c,o,m);
     } else {
       c.font=fontSpec(o,m.fontSize);c.textAlign='center';c.textBaseline='middle';c.lineWidth=Math.max(1,m.fontSize*(o.outline??.09));
-      drawLettering(m,(text,x,y,turn=0)=>{c.save();c.translate(x,y);if(turn)c.rotate(turn);if(o.outline!==0)c.strokeText(text,0,0);c.fillText(text,0,0);c.restore();});
+      drawLettering(c,m,(text,x,y,turn=0)=>{c.save();c.translate(x,y);if(turn)c.rotate(turn);if(o.outline!==0)c.strokeText(text,0,0);c.fillText(text,0,0);c.restore();});
     }
     if(editor&&activeTab==='decor'&&o.id===selectedObject) {c.strokeStyle='#7254df';c.lineWidth=Math.min(w,h)*.0025;c.setLineDash([10,6]);c.strokeRect(-m.w/2-9,-m.h/2-9,m.w+18,m.h+18);}
     c.restore();
@@ -553,7 +556,7 @@
     c.restore();
     return {fontSize,lines,columns,vertical,fitFound};
   }
-  function drawLettering(m,glyph) {
+  function drawLettering(c,m,glyph) {
     if(m.vertical) {
       const step=m.fontSize*1.12,cols=m.columns,rows=Math.max(0,...cols.map(col=>col.length));
       cols.forEach((col,i)=>{
@@ -561,9 +564,22 @@
         col.forEach((char,j)=>{
           let gx=x,gy=(j-(rows-1)/2)*step,turn=0;
           if('、。，．'.includes(char)){gx+=m.fontSize*.27;gy-=m.fontSize*.27;}
-          if('ー―—…‥()（）「」『』【】［］｛｝〈〉《》'.includes(char))turn=Math.PI/2;
+          if('～〜ー―—…‥()（）「」『』【】［］｛｝〈〉《》'.includes(char))turn=Math.PI/2;
           if('ぁぃぅぇぉゃゅょっァィゥェォャュョッヵヶ'.includes(char)){gx+=m.fontSize*.1;gy-=m.fontSize*.1;}
+          // Align the ink, including fallback glyphs with asymmetric side bearings.
+          const useSymbolFont=/^[～〜]$/.test(char)||(/PairDaruma/.test(c.font)&&/^[★☆♪♫！]$/.test(char));
+          if(useSymbolFont){c.save();c.font=fontSpec({font:'antique'},m.fontSize);}
+          if(/^[♡♥❤★☆♪♫～〜][\uFE0E\uFE0F]?$/.test(char)){
+            const ink=c.measureText(char);
+            const dx=(ink.actualBoundingBoxLeft-ink.actualBoundingBoxRight)/2;
+            const dy=(ink.actualBoundingBoxAscent-ink.actualBoundingBoxDescent)/2;
+            if(Number.isFinite(dx)&&Number.isFinite(dy)){
+              gx+=turn?-dy:dx;
+              gy+=turn?dx:dy;
+            }
+          }
           glyph(char,gx,gy,turn);
+          if(useSymbolFont)c.restore();
         });
       });
     } else m.lines.forEach((line,i)=>glyph(line,0,(i-(m.lines.length-1)/2)*m.fontSize*1.35));
@@ -572,7 +588,7 @@
     c.save();c.globalAlpha=1;c.font=fontSpec(o,m.fontSize);c.fillStyle=o.color||'#111111';
     c.strokeStyle='#ffffff';c.lineWidth=Math.max(1,m.fontSize*.15);c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
     const glyph=(text,x,y,turn=0)=>{c.save();c.translate(x,y);if(turn)c.rotate(turn);if(o.textHalo!==false)c.strokeText(text,0,0);c.fillText(text,0,0);c.restore();};
-    drawLettering(m,glyph);
+    drawLettering(c,m,glyph);
     c.restore();
   }
   function bubbleStyle(o,key,value) {
@@ -1057,7 +1073,9 @@
     finishEdit(); if (state.panels.slice(0, state.photoCount).some(p => !p.asset) || loading || exporting) return;
     exporting = true; sync();
     try {
-      await Promise.all(state.objects.filter(o=>['text','bubble'].includes(o.type)).map(o=>ensureFont(o.font)));
+      const lettering=state.objects.filter(o=>['text','bubble'].includes(o.type));
+      if(lettering.some(o=>['daruma','boku'].includes(o.font)||(o.writing==='vertical'&&/[～〜]/.test(o.text))))await ensureFont('antique');
+      await Promise.all(lettering.map(o=>ensureFont(o.font)));
       const out = document.createElement('canvas'); [out.width, out.height] = dimension();
       render(out.getContext('2d'), out.width, out.height, false);
       const blob = await new Promise((resolve, reject) => out.toBlob(value => value ? resolve(value) : reject(new Error('Export failed')), 'image/png'));

@@ -1,6 +1,8 @@
 'use strict';
-const CACHE = 'pair-comic-v10-20261218';
+const CACHE = 'pair-comic-v11-20261221';
 const FILES = [
+  "./DarumadropOne-Regular.ttf", "./YujiBoku-Regular.ttf",
+  "./OFL-darumadropone.txt", "./OFL-yujiboku.txt",
   "./",
   "./app.js",
   "./FONT-LICENSES.txt",

@@ -1,5 +1,5 @@
-PAIR v10 / Bundled fonts
-All five fonts are distributed under SIL Open Font License 1.1.
+PAIR v11 / Bundled fonts
+All seven fonts are distributed under SIL Open Font License 1.1.
 Copyright notices and complete licenses are in the adjacent OFL-*.txt files.
 
 Yomogi
@@ -22,3 +22,11 @@ GL-NovantiquaMinamoto
 Copyright 2023 Gutenberg Labo
 https://github.com/Gutenberg-Labo/GL-NovantiquaMinamoto
 License: OFL-novantiqua-minamoto.txt
+
+Darumadrop One
+https://github.com/google/fonts/tree/main/ofl/darumadropone
+License: OFL-darumadropone.txt
+
+Yuji Boku
+https://github.com/google/fonts/tree/main/ofl/yujiboku
+License: OFL-yujiboku.txt
